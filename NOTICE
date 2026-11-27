@@ -1,0 +1,47 @@
+Copyright 2023 LiveKit, Inc.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+Portions of the system calling and capture processing implementation are adapted
+from dTelecom/client-sdk-react-native v2.1.0 under the Apache License 2.0.
+The protocol inputs and their generated bindings are derived from
+dTelecom/protocol v1.0.23 under the Apache License 2.0.
+
+MediaEncryption.swift and MediaAudioSession.swift adapt receiver reservation,
+cryptor attachment and Apple audio-session ownership from dTelecom/react-native-webrtc
+150.2.0 (commit a4941ff2d9e5a6d6f166d4ca42f44d7b6a18f2a5) under the MIT
+license reproduced below. The transport and video-layer logic follows the
+dTelecom/client-sdk-js 1.13.0 room client (commit d040d5c590a2d1919e23d8755c10967f37ce86a3).
+The separately downloaded LiveKitWebRTC XCFramework includes its license.
+The MIT License (MIT)
+
+Copyright (c) 2017-present React Native WebRTC Community
+Copyright (c) 2015-2017 Howard Yang
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
