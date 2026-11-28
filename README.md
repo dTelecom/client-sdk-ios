@@ -2,6 +2,8 @@
 
 Use the native Swift SDK to join dTelecom rooms, publish microphone, camera and screen tracks, subscribe to remote participants, and exchange room data. The [Rooms app](Examples/Rooms/README.md) opens existing dTelecom Meet and Live invitations, including signed host links.
 
+[![Swift SDK and Rooms](https://github.com/dTelecom/client-sdk-ios/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/dTelecom/client-sdk-ios/actions/workflows/test.yml)
+
 ## Add the package
 
 In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/dTelecom/client-sdk-ios.git`, and select **DTelecomRTC** for your app target. To build from a checkout, open `Examples/Rooms/Rooms.xcodeproj`. It links the package at the repository root. Use a Swift 6.2 or newer toolchain to resolve the pinned SwiftProtobuf dependency. The SDK deployment target is iOS 15. The SwiftUI example requires iOS 16 or later.

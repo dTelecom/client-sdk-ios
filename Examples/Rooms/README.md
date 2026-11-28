@@ -2,6 +2,8 @@
 
 Join a dTelecom Meet meeting or watch and host a dTelecom Live stream using the native Swift SDK. The example targets iOS 16 or later and uses VisionKit on devices that support QR scanning.
 
+<img src="join-room.jpg" alt="Rooms invite screen with paste, QR scan and participant name fields" width="320">
+
 1. Open `Rooms.xcodeproj` in Xcode. The Rooms target links the Swift package at the root of this checkout.
 2. Choose a simulator or an iPhone and run the Rooms scheme. For an iPhone, select your development team and an available example bundle identifier in **Signing & Capabilities**.
 3. Open the Share menu in [Meet](https://dtelecom-meet.vercel.app) or [Live](https://dtelecom-live.vercel.app). In Rooms, scan the QR code on a supported iPhone or paste the full invitation link. Enter your name and tap **Join room**.
