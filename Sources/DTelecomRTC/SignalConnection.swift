@@ -78,18 +78,19 @@ final class SignalConnection {
     private let validation: URLRequest
     private var closed = false
 
-    init(endpoint: URL, token: String, resumeSID: String? = nil) throws {
+    init(endpoint: URL, token: String, resumeSID: String? = nil, reason: Livekit_ReconnectReason? = nil) throws {
         self.endpoint = endpoint
         guard var parts = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else { throw RoomError.invalidEndpoint }
         parts.path += "/rtc"
         parts.queryItems = [
             URLQueryItem(name: "sdk", value: "swift"), URLQueryItem(name: "protocol", value: "9"),
-            URLQueryItem(name: "version", value: "1.0.0"), URLQueryItem(name: "os", value: "iOS"),
+            URLQueryItem(name: "version", value: "1.0.1"), URLQueryItem(name: "os", value: "iOS"),
             URLQueryItem(name: "auto_subscribe", value: "1"), URLQueryItem(name: "adaptive_stream", value: "1")
         ]
         if let resumeSID {
             parts.queryItems?.append(URLQueryItem(name: "reconnect", value: "1"))
             parts.queryItems?.append(URLQueryItem(name: "sid", value: resumeSID))
+            if let reason { parts.queryItems?.append(URLQueryItem(name: "reconnect_reason", value: String(reason.rawValue))) }
         }
         func authenticated(_ parts: URLComponents) throws -> URLRequest {
             guard let url = parts.url else { throw RoomError.invalidEndpoint }

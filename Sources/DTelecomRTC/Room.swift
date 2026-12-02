@@ -41,7 +41,7 @@ public final class Room: ObservableObject {
     private var lastPong = Date()
     private var subscriberPrimary = true
     private var canResume = true
-    private var primaryConnected = false
+    private var primaryState = LKRTCPeerConnectionState.new
     private var publisherNegotiated = false
     private var outstandingOffer = false
     private var lastOffer = ""
@@ -147,7 +147,7 @@ public final class Room: ObservableObject {
         media = nil
         old?.close()
         failure = nil
-        primaryConnected = false
+        primaryState = .new
         outstandingOffer = false
         publisherNegotiated = false
         acknowledgements.removeAll()
@@ -188,6 +188,7 @@ public final class Room: ObservableObject {
 
     private func joinRanked(_ urls: [URL], generation session: UUID) async throws {
         var last: Error = RoomError.unavailable
+        var mayRetryInitialMedia = connectionState == .connecting
         for endpoint in urls {
             try check(session)
             tearDownTransport()
@@ -203,7 +204,31 @@ public final class Room: ObservableObject {
                 startReader(socket)
                 startHeartbeat(socket)
                 if !subscriberPrimary { try await negotiate() }
-                try await wait(until: { self.primaryConnected }, session: session)
+                do {
+                    try await wait(until: { self.primaryState == .connected || self.primaryState == .failed }, session: session)
+                    guard primaryState == .connected else { throw RoomError.unavailable }
+                } catch let firstFailure as RoomError {
+                    // A heartbeat or signal failure also breaks the wait. Only retry a failed media path.
+                    guard mayRetryInitialMedia, canResume, failure == nil, firstFailure.permitsNextEndpoint else { throw firstFailure }
+                    let tls = MediaICEServer.tlsRelays(Self.ice(join.iceServers),
+                        alreadyRelayOnly: relayOnly || join.clientConfiguration.forceRelay == .enabled)
+                    guard !tls.isEmpty else { throw firstFailure }
+                    mayRetryInitialMedia = false
+                    trackSettings.pause()
+                    readTask?.cancel()
+                    heartbeat?.cancel()
+                    socket.close()
+                    primaryState = .new
+                    do {
+                        try await resume(at: endpoint, session: session, initialTLS: tls)
+                    } catch is MediaError {
+                        // Configuration of the native peers can fail even when another ranked node is reachable.
+                        throw firstFailure
+                    } catch is URLError {
+                        try check(session)
+                        throw firstFailure
+                    }
+                }
                 connectedURL = endpoint
                 return
             } catch {
@@ -244,8 +269,9 @@ public final class Room: ObservableObject {
         }
         transport.onState = { [weak self, weak transport] publisher, state in
             guard let self, let transport, self.media === transport else { return }
-            if publisher != self.subscriberPrimary { self.primaryConnected = state == .connected }
-            if state == .failed, let signal = self.signal {
+            let primary = publisher != self.subscriberPrimary
+            if primary { self.primaryState = state }
+            if state == .failed, !(primary && self.connectionState == .connecting), let signal = self.signal {
                 self.transportFailed(RoomError.unavailable, socket: signal)
             }
         }
@@ -461,17 +487,27 @@ public final class Room: ObservableObject {
         }
     }
 
-    private func resume(at endpoint: URL, session: UUID) async throws {
+    private func resume(at endpoint: URL, session: UUID, initialTLS: [MediaICEServer]? = nil) async throws {
         guard let media, let sid = localParticipant?.id else { throw RoomError.disconnected }
-        let socket = try SignalConnection(endpoint: endpoint, token: token, resumeSID: sid)
+        let reason: Livekit_ReconnectReason? = initialTLS == nil ? nil : (subscriberPrimary ? .rrSubscriberFailed : .rrPublisherFailed)
+        if let initialTLS { try media.updateICEServers(initialTLS, forceRelay: true) }
+        let socket = try SignalConnection(endpoint: endpoint, token: token, resumeSID: sid, reason: reason)
         signal = socket
         failure = nil
         let first = try await socket.open()
         try check(session)
         switch first.message {
+        case let .leave(leave) where initialTLS != nil:
+            if leave.canReconnect { throw RoomError.unavailable }
+            throw RoomError.refused("The server ended this session (\(leave.reason)).")
         case .join, .leave: throw RoomError.invalidSignal
         case let .reconnect(reply):
-            if !reply.iceServers.isEmpty { try media.updateICEServers(Self.ice(reply.iceServers)) }
+            if !reply.iceServers.isEmpty {
+                let advertised = Self.ice(reply.iceServers)
+                let servers = initialTLS == nil ? advertised : MediaICEServer.tlsRelays(advertised)
+                guard !servers.isEmpty else { throw RoomError.unavailable }
+                try media.updateICEServers(servers, forceRelay: initialTLS != nil)
+            }
         default:
             try await handle(first, socket: socket)
         }
@@ -501,7 +537,8 @@ public final class Room: ObservableObject {
             try await negotiate(iceRestart: true)
             try await wait(until: { !self.outstandingOffer }, session: session)
         }
-        try await wait(until: { self.primaryConnected }, session: session)
+        try await wait(until: { self.primaryState == .connected || (initialTLS != nil && self.primaryState == .failed) }, session: session)
+        guard primaryState == .connected else { throw RoomError.unavailable }
         useTrackSettingsSocket(socket)
         try await trackSettings.flushAll()
     }

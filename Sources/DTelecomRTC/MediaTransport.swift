@@ -9,6 +9,30 @@ struct MediaICEServer {
     let username: String
     let credential: String
 
+    /// Keep the credentials associated with each advertised TURN/TLS server.
+    static func tlsRelays(_ servers: [MediaICEServer], alreadyRelayOnly: Bool = false) -> [MediaICEServer] {
+        var hasOtherRelay = false
+        let filtered = servers.compactMap { server -> MediaICEServer? in
+            let urls = server.urls.filter { url in
+                let parts = URLComponents(string: url)
+                switch parts?.scheme?.lowercased() {
+                case "turn":
+                    hasOtherRelay = true
+                    return false
+                case "turns":
+                    if parts?.queryItems?.contains(where: { $0.name.lowercased() == "transport" && $0.value?.lowercased() == "udp" }) == true {
+                        hasOtherRelay = true
+                        return false
+                    }
+                    return true
+                default: return false
+                }
+            }
+            return urls.isEmpty ? nil : MediaICEServer(urls: urls, username: server.username, credential: server.credential)
+        }
+        return alreadyRelayOnly && !hasOtherRelay ? [] : filtered
+    }
+
     fileprivate var native: LKRTCIceServer {
         LKRTCIceServer(urlStrings: urls, username: username, credential: credential)
     }
@@ -107,10 +131,11 @@ final class MediaTransport: NSObject {
         encryption?.onState = { [weak self] stream, state in self?.onEncryptionState?(stream, state) }
     }
 
-    func updateICEServers(_ servers: [MediaICEServer]) throws {
+    func updateICEServers(_ servers: [MediaICEServer], forceRelay: Bool = false) throws {
         for pc in [publisher, subscriber] {
             let configuration = pc.configuration
             configuration.iceServers = servers.map(\.native)
+            if forceRelay { configuration.iceTransportPolicy = .relay }
             guard pc.setConfiguration(configuration) else { throw MediaError.setup("Could not update room ICE servers.") }
         }
     }

@@ -21,6 +21,21 @@ final class RoomProtocolTests: XCTestCase {
         XCTAssertThrowsError(try SignalEndpoints(primary: XCTUnwrap(URL(string: "ftp://example.org")), alternatives: []))
     }
 
+    func testInitialTLSRetryUsesAdvertisedRelaysAndTheirCredentials() {
+        let udpTLS = "turns:a.example:443?transport=UDP"
+        let tlsA = "turns:a.example:443"
+        let tlsB = "TURNS:b.example:443?transport=tcp"
+        let mixed = [MediaICEServer(urls: ["stun:a.example", "turn:a.example", udpTLS, tlsA], username: "a", credential: "first"),
+                     MediaICEServer(urls: [tlsB], username: "b", credential: "second")]
+        let relays = MediaICEServer.tlsRelays(mixed, alreadyRelayOnly: true)
+        XCTAssertEqual(relays.map(\.urls), [[tlsA], [tlsB]])
+        XCTAssertEqual(relays.map(\.username), ["a", "b"])
+        XCTAssertEqual(relays.map(\.credential), ["first", "second"])
+        XCTAssertTrue(MediaICEServer.tlsRelays(relays, alreadyRelayOnly: true).isEmpty)
+        XCTAssertEqual(MediaICEServer.tlsRelays(relays).map(\.urls), [[tlsA], [tlsB]])
+        XCTAssertTrue(MediaICEServer.tlsRelays([.init(urls: [udpTLS, "turn:a.example"], username: "", credential: "")]).isEmpty)
+    }
+
     func testBroadcastRoomDataWireFormat() throws {
         // A reliable UserPacket with participant_sid PA, payload 'hi', topic 't'.
         let encoded = Data([0x12, 0x0b, 0x0a, 0x02, 0x50, 0x41, 0x12, 0x02, 0x68, 0x69, 0x22, 0x01, 0x74])
