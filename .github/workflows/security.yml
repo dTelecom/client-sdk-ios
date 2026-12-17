@@ -1,0 +1,52 @@
+name: Swift package security
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '36 5 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published SwiftPM version to verify (leave blank for release preflight)
+        type: string
+      approved_revision:
+        description: Approved 40-character commit SHA (required for a published version)
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    runs-on: ${{ github.event_name == 'schedule' && 'ubuntu-24.04' || 'macos-26' }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Scan all SwiftPM pins
+        if: inputs.version == ''
+        run: bash Scripts/audit.sh
+      - name: Verify the lockfile and fetch the exact binary dependencies
+        if: github.event_name != 'schedule' && inputs.version == ''
+        run: |
+          swift package --only-use-versions-from-resolved-file resolve
+          git diff --exit-code -- Package.resolved
+          swift package --package-path .build/checkouts/webrtc-xcframework dump-package |
+            jq -e '[.targets[] | select(.type == "binary") | {name, url, checksum}] |
+              if any(.[]; .name == "LiveKitWebRTC" and (.checksum | length) == 64) then .
+              else error("Missing WebRTC binary checksum") end' > .build/security/webrtc.json
+      - name: Verify a published tag in an isolated SwiftPM consumer
+        if: inputs.version != ''
+        env:
+          SDK_VERSION: ${{ inputs.version }}
+          APPROVED_REVISION: ${{ inputs.approved_revision }}
+        run: bash Scripts/verify-release.sh "$SDK_VERSION" "$APPROVED_REVISION"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: swift-dependencies-${{ github.sha }}
+          path: .build/security/
+          if-no-files-found: error
+          retention-days: 30

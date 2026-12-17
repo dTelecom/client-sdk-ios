@@ -41,3 +41,5 @@ try await room.connect(url: primary, token: token, fallbackURLs: alternatives)
 Observe encryption errors in your UI. The Rooms app accepts a key locally before joining. Browser participants in an encrypted session need the compatible dTelecom JS room client and its packaged encryption worker.
 
 [SwiftUI rooms](Documentation/RoomUI.md) · [Screen sharing](Documentation/ScreenSharing.md) · [CallKit and microphone processing](Documentation/NativeIntegration.md) · [License](LICENSE) · [Attribution](NOTICE)
+
+[Dependency checks and SwiftPM releases](Documentation/Release.md)
