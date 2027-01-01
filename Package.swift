@@ -9,7 +9,7 @@ let package = Package(
         .library(name: "DTelecomBroadcast", targets: ["DTelecomBroadcast"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.41.0"),
+        .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.44.0"),
         .package(url: "https://github.com/livekit/webrtc-xcframework.git", exact: "150.7871.04"),
     ],
     targets: [
